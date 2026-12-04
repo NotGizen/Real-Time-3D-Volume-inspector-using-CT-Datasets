@@ -34,7 +34,7 @@ void main( uint2 DTid : SV_DispatchThreadID )
 
     float3 rayDir = normalize(camFwd + ndc.x * aspect * fovTan * camRight + ndc.y * fovTan * camUp);
     float t = 0.f;
-    float dt = 0.02f;
+    float dt = 0.2f;
     float4 color = float4(0.f, 0.f, 0.f, 0.f);
     float tN, tF;
 
@@ -43,7 +43,7 @@ void main( uint2 DTid : SV_DispatchThreadID )
 		for (int steps = 0; steps < 128; steps++)
 		{
 			float3 samplePos = camPos + rayDir * t;
-			float3 uvw = samplePos + 0.5;
+			float3 uvw = samplePos;
 			float4 vol = volumeTex.SampleLevel(volumeSampler, uvw, 0);
             color.rgb += (1.0 - color.rgb) * vol.a * vol.rgb;
             color.a += (1.0 - color.a) * vol.a;

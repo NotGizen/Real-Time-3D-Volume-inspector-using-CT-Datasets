@@ -91,12 +91,20 @@ void VolumeInspector::Startup( void )
             {
                 for (uint32_t x = 0; x < W; x++)
                 {
+                    // voxel position in [-1, 1], with 0 at the center of the volume
+                    float fx = ((x + 0.5f) / W) * 2.0f - 1.0f;
+                    float fy = ((y + 0.5f) / H) * 2.0f - 1.0f;
+                    float fz = ((z + 0.5f) / D) * 2.0f - 1.0f;
+
+                    // distance from the center: 0 at the center, 1 at the faces
+                    float dist = Length(Vector3(fx, fy, fz));
+                    float alpha = Clamp(1.0f - dist / 0.5f, 0.0f, 1.0f);
                     // Initialize voxel data (example: simple gradient)
                     uint32_t idx = (z * H + y) * W + x;
                     data[idx * 4 + 0] = (uint8_t)(x * 255 / (W - 1));
                     data[idx * 4 + 1] = (uint8_t)(y * 255 / (H - 1));
                     data[idx * 4 + 2] = (uint8_t)(z * 255 / (D - 1));
-                    data[idx * 4 + 3] = (uint8_t)(x * 255 / (W - 1)); //test alpha
+                    data[idx * 4 + 3] = (uint8_t)(alpha * 255); //test alpha
                 }
             }
         }
