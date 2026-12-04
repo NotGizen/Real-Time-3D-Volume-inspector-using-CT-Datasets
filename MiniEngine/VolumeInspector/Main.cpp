@@ -33,7 +33,14 @@ namespace
         float camFwd[3];   float aspect;
         float camRight[3]; float pad0;
         float camUp[3];    float pad1;
-        uint32_t outDim[2]; uint32_t pad2[2];
+        uint32_t screenSize[2]; uint32_t pad2[2];
+    };
+
+    //Linear clamp sampler
+    D3D12_SAMPLER_DESC samplerDesc{
+        D3D12_FILTER_MIN_MAG_MIP_LINEAR, D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+        D3D12_TEXTURE_ADDRESS_MODE_CLAMP, D3D12_TEXTURE_ADDRESS_MODE_CLAMP, 0, 0, D3D12_COMPARISON_FUNC_NONE,
+        { 0, 0, 0, 1 }, 0, 0
     };
 }
 class VolumeInspector : public GameCore::IGameApp
@@ -74,13 +81,35 @@ void VolumeInspector::Startup( void )
     fps->SetSpeed(100.f);
     cameraController.reset(fps);
     //Textures
-    volumeTex.Create3DTex(0, 128, 128, 128, DXGI_FORMAT_R8G8B8A8_UNORM, nullptr);
+    {
+		const uint32_t W = 128, H = 128, D = 128;
+        std::vector<uint8_t> data(W * H * D * 4);
+
+        for (uint32_t z = 0; z < D; z++)
+        {
+            for (uint32_t y = 0; y < H; y++)
+            {
+                for (uint32_t x = 0; x < W; x++)
+                {
+                    // Initialize voxel data (example: simple gradient)
+                    uint32_t idx = (z * H + y) * W + x;
+                    data[idx * 4 + 0] = (uint8_t)(x * 255 / (W - 1));
+                    data[idx * 4 + 1] = (uint8_t)(y * 255 / (H - 1));
+                    data[idx * 4 + 2] = (uint8_t)(z * 255 / (D - 1));
+                    data[idx * 4 + 3] = (uint8_t)(x * 255 / (W - 1)); //test alpha
+                }
+            }
+        }
+        volumeTex.Create3DTex(W * 4, W, H, D, DXGI_FORMAT_R8G8B8A8_UNORM, data.data());
+    }
 
 	//Root signature
-    mainRS.Reset(2, 0);
+    mainRS.Reset(3, 1);
  
     mainRS[0].InitAsDescriptorRange(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 0, 1);
     mainRS[1].InitAsConstants(1, sizeof(RayParams) / 4);
+    mainRS[2].InitAsDescriptorRange(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 0, 1);
+	mainRS.InitStaticSampler(0, samplerDesc);
     //mainRS[1].InitAsDescriptorRange(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 1);
 
     mainRS.Finalize(L"Raymarching RS");
@@ -114,8 +143,8 @@ void VolumeInspector::RenderScene( void )
     XMStoreFloat3((XMFLOAT3*)p.camUp, camera.GetUpVec());
     p.fovTan = tanf(camFOV * 0.5f);
     p.aspect = (float)g_SceneColorBuffer.GetWidth() / g_SceneColorBuffer.GetHeight();
-    p.outDim[0] = g_SceneColorBuffer.GetWidth();
-    p.outDim[1] = g_SceneColorBuffer.GetHeight();
+    p.screenSize[0] = g_SceneColorBuffer.GetWidth();
+    p.screenSize[1] = g_SceneColorBuffer.GetHeight();
     // Rendering something
 
     Context.SetRootSignature(mainRS);
@@ -123,9 +152,9 @@ void VolumeInspector::RenderScene( void )
     Context.SetPipelineState(raymarchingCS);
     //gfxContext.ClearColor(g_SceneColorBuffer);
     gfxContext.TransitionResource(g_SceneColorBuffer, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, true);
-    //Context.TransitionResource(volumeTex, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    gfxContext.TransitionResource(volumeTex, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, true);
     Context.SetDynamicDescriptors(0, 0, 1, &g_SceneColorBuffer.GetUAV());
-
+    Context.SetDynamicDescriptors(2, 0, 1, &volumeTex.GetSRV());
     Context.Dispatch2D(g_SceneColorBuffer.GetWidth(), g_SceneColorBuffer.GetHeight(), 8, 8);
 
 
