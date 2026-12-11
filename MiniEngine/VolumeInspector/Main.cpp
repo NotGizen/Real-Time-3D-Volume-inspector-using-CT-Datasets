@@ -12,7 +12,21 @@
 #include "CameraController.h"
 #include "CompiledShaders/RaymarchingCS.h"
 #include <memory>
+#include "gdcmImageReader.h"
 
+#define LOG(...) do { printf(__VA_ARGS__); Utility::Printf(__VA_ARGS__); } while (0)
+
+static void TestGdcm()
+{
+    gdcm::ImageReader reader;
+    reader.SetFileName("Assets/Dicom/Toshiba_Aquilion/1.2.392.200036.9116.2.6.1.48.1215708991.1267687886.898476.dcm");
+    if (!reader.Read()) { LOG("GDCM: could not read file\n"); return; }
+
+    const gdcm::Image& img = reader.GetImage();
+    const unsigned int* d = img.GetDimensions();
+    LOG("GDCM: %u x %u, slope %f, intercept %f\n",
+        d[0], d[1], img.GetSlope(), img.GetIntercept());
+}
 using namespace GameCore;
 using namespace Graphics;
 using namespace  Math;
@@ -98,17 +112,19 @@ void VolumeInspector::Startup( void )
 
                     // distance from the center: 0 at the center, 1 at the faces
                     float dist = Length(Vector3(fx, fy, fz));
-                    float alpha = Clamp(1.0f - dist / 0.5f, 0.0f, 1.0f);
+                    float alpha = Clamp(1.0f - dist / 0.9f, 0.0f, 1.0f);
                     // Initialize voxel data (example: simple gradient)
                     uint32_t idx = (z * H + y) * W + x;
                     data[idx * 4 + 0] = (uint8_t)(x * 255 / (W - 1));
                     data[idx * 4 + 1] = (uint8_t)(y * 255 / (H - 1));
                     data[idx * 4 + 2] = (uint8_t)(z * 255 / (D - 1));
-                    data[idx * 4 + 3] = (uint8_t)(alpha * 255); //test alpha
+                    data[idx * 4 + 3] = (uint8_t)( alpha * 255); //test alpha
                 }
             }
         }
         volumeTex.Create3DTex(W * 4, W, H, D, DXGI_FORMAT_R8G8B8A8_UNORM, data.data());
+
+        TestGdcm();
     }
 
 	//Root signature
@@ -170,6 +186,7 @@ void VolumeInspector::RenderScene( void )
     //gfxContext.SetRenderTarget(g_SceneColorBuffer.GetRTV());
     //gfxContext.SetViewportAndScissor(0, 0, g_SceneColorBuffer.GetWidth(), g_SceneColorBuffer.GetHeight());
 
+	gfxContext.Finish();
 
-    gfxContext.Finish();
+    
 }
