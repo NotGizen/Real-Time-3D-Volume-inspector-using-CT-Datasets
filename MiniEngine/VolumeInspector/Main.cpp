@@ -11,22 +11,9 @@
 #include "Camera.h"
 #include "CameraController.h"
 #include "CompiledShaders/RaymarchingCS.h"
-#include <memory>
-#include "gdcmImageReader.h"
+#include "Dicom.h"
 
-#define LOG(...) do { printf(__VA_ARGS__); Utility::Printf(__VA_ARGS__); } while (0)
 
-static void TestGdcm()
-{
-    gdcm::ImageReader reader;
-    reader.SetFileName("Assets/Dicom/Toshiba_Aquilion/1.2.392.200036.9116.2.6.1.48.1215708991.1267687886.898476.dcm");
-    if (!reader.Read()) { LOG("GDCM: could not read file\n"); return; }
-
-    const gdcm::Image& img = reader.GetImage();
-    const unsigned int* d = img.GetDimensions();
-    LOG("GDCM: %u x %u, slope %f, intercept %f\n",
-        d[0], d[1], img.GetSlope(), img.GetIntercept());
-}
 using namespace GameCore;
 using namespace Graphics;
 using namespace  Math;
@@ -56,6 +43,9 @@ namespace
         D3D12_TEXTURE_ADDRESS_MODE_CLAMP, D3D12_TEXTURE_ADDRESS_MODE_CLAMP, 0, 0, D3D12_COMPARISON_FUNC_NONE,
         { 0, 0, 0, 1 }, 0, 0
     };
+
+    Dicom dicom;
+    
 }
 class VolumeInspector : public GameCore::IGameApp
 {
@@ -124,7 +114,7 @@ void VolumeInspector::Startup( void )
         }
         volumeTex.Create3DTex(W * 4, W, H, D, DXGI_FORMAT_R8G8B8A8_UNORM, data.data());
 
-        TestGdcm();
+        dicom.Init();
     }
 
 	//Root signature
